@@ -32,6 +32,13 @@ const Cart = () => {
     }
   }, [cartItems, products]);
 
+  // Group the size lines by product, so each product shows once
+  const groupedItems = cartData.reduce((groups, item) => {
+    if (!groups[item._id]) groups[item._id] = [];
+    groups[item._id].push(item);
+    return groups;
+  }, {});
+
   const handleIncrement = (item) => {
     updateQuantity(item._id, item.size, item.quantity + 1);
   };
@@ -75,18 +82,24 @@ const Cart = () => {
         <Title text1={"YOUR"} text2={"CART"} />
       </div>
       <div>
-        {cartData.map((item, index) => {
+        {Object.entries(groupedItems).map(([productId, sizeItems]) => {
           const productData = products.find(
-            (product) => product._id === item._id,
+            (product) => product._id === productId,
           );
           if (!productData) return null;
-          const isMinQuantity = item.quantity <= 1;
+
+          const productTotal = sizeItems.reduce(
+            (sum, item) => sum + productData.price * item.quantity,
+            0,
+          );
+
           return (
             <div
-              key={index}
-              className="py-4 border-t border-b border-gray-200 text-gray-700 grid grid-cols-[3fr_1.5fr_0.5fr] sm:grid-cols-[4fr_2fr_0.5fr] items-center gap-4"
+              key={productId}
+              className="py-4 border-t border-b border-gray-200 text-gray-700 flex flex-col sm:flex-row gap-4 sm:gap-8"
             >
-              <div className="flex items-start gap-6">
+              {/* Product details (shown once per product) */}
+              <div className="flex items-start gap-6 sm:w-1/2">
                 <img
                   src={productData.image[0]}
                   alt=""
@@ -96,57 +109,73 @@ const Cart = () => {
                   <p className="text-xs sm:text-lg font-medium">
                     {productData.name}
                   </p>
-                  <div className="flex items-center gap-5 mt-2 ">
-                    <p>
-                      {currency}
-                      {productData.price}
-                    </p>
-                    <p className="px-2 sm:px-3 sm:py-1 border border-gray-200 bg-slate-50">
-                      {item.size}
-                    </p>
-                  </div>
+                  <p className="mt-2">
+                    {currency}
+                    {productData.price} each
+                  </p>
+                  <p className="mt-1 text-sm text-gray-500">
+                    Product total: {currency}
+                    {productTotal}
+                  </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 sm:gap-2">
-                {/* aria-disabled (not disabled) so the click still fires and shows the toast */}
-                <button
-                  type="button"
-                  onClick={() => handleDecrement(item)}
-                  aria-disabled={isMinQuantity}
-                  aria-label="Decrease quantity"
-                  className={`w-7 h-7 flex items-center justify-center border border-gray-200 bg-white ${
-                    isMinQuantity
-                      ? "opacity-40 cursor-not-allowed"
-                      : "hover:bg-gray-100 cursor-pointer"
-                  }`}
-                >
-                  -
-                </button>
-                <input
-                  type="text"
-                  value={item.quantity}
-                  disabled
-                  readOnly
-                  className="w-10 sm:w-12 text-center border border-gray-200 px-1 py-1 bg-gray-50 text-gray-700 disabled:cursor-not-allowed"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleIncrement(item)}
-                  aria-label="Increase quantity"
-                  className="w-7 h-7 flex items-center justify-center border border-gray-200 bg-white hover:bg-gray-100 cursor-pointer"
-                >
-                  +
-                </button>
-              </div>
+              {/* Every selected size with its own quantity and delete */}
+              <div className="flex-1 flex flex-col gap-3">
+                {sizeItems.map((item) => {
+                  const isMinQuantity = item.quantity <= 1;
+                  return (
+                    <div
+                      key={item.size}
+                      className="grid grid-cols-[auto_1fr_auto] items-center gap-4"
+                    >
+                      <p className="px-2 sm:px-3 sm:py-1 border border-gray-200 bg-slate-50 w-fit">
+                        {item.size}
+                      </p>
 
-              <img
-                onClick={() => handleDelete(item, productData.name)}
-                className="w-4 mr-4 sm:w-5 cursor-pointer"
-                src={assets.bin_icon}
-                alt="Remove item"
-                title="Remove item"
-              />
+                      <div className="flex items-center gap-1 sm:gap-2 justify-center">
+                        {/* aria-disabled (not disabled) so the click still fires and shows the toast */}
+                        <button
+                          type="button"
+                          onClick={() => handleDecrement(item)}
+                          aria-disabled={isMinQuantity}
+                          aria-label="Decrease quantity"
+                          className={`w-7 h-7 flex items-center justify-center border border-gray-200 bg-white ${
+                            isMinQuantity
+                              ? "opacity-40 cursor-not-allowed"
+                              : "hover:bg-gray-100 cursor-pointer"
+                          }`}
+                        >
+                          -
+                        </button>
+                        <input
+                          type="text"
+                          value={item.quantity}
+                          disabled
+                          readOnly
+                          className="w-10 sm:w-12 text-center border border-gray-200 px-1 py-1 bg-gray-50 text-gray-700 disabled:cursor-not-allowed"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleIncrement(item)}
+                          aria-label="Increase quantity"
+                          className="w-7 h-7 flex items-center justify-center border border-gray-200 bg-white hover:bg-gray-100 cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <img
+                        onClick={() => handleDelete(item, productData.name)}
+                        className="w-4 sm:w-5 cursor-pointer justify-self-end"
+                        src={assets.bin_icon}
+                        alt="Remove size"
+                        title="Remove this size"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           );
         })}
